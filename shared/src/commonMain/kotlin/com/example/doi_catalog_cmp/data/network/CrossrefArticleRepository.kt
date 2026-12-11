@@ -1,6 +1,7 @@
 package com.example.doi_catalog_cmp.data.network
 
 import com.example.doi_catalog_cmp.domain.ArticleModel
+import com.example.doi_catalog_cmp.domain.ArticlePage
 import com.example.doi_catalog_cmp.domain.ArticleRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -8,9 +9,24 @@ import kotlinx.coroutines.withContext
 
 internal class CrossrefArticleRepository(private val api: ArticleApi) : ArticleRepository {
 
-    override suspend fun getArticles(): List<ArticleModel> = loadWorks(query = null)
-    override suspend fun searchArticles(query: String): List<ArticleModel> =
-        loadWorks(query.trim().takeIf { it.isNotEmpty() })
+    override suspend fun getArticlePage(query: String, cursor: String?): ArticlePage =
+        withContext(Dispatchers.Default) {
+            val page = api.getWorks(
+                query = query.trim().takeIf { it.isNotEmpty() },
+                cursor = cursor ?: "*",
+                rows = PAGE_SIZE
+            )
+            val nextCursor = page.nextCursor?.takeIf {
+                page.items.size == PAGE_SIZE && it.isNotBlank() && it != cursor && it != "*"
+            }
+            ArticlePage(
+                articles = page.items.map { dto ->
+                    ensureActive()
+                    dto.toModel()
+                },
+                nextCursor = nextCursor
+            )
+        }
 
     override suspend fun getArticleById(doi: String): ArticleModel? =
         withContext(Dispatchers.Default) {
@@ -30,26 +46,7 @@ internal class CrossrefArticleRepository(private val api: ArticleApi) : ArticleR
         }?.toModel()
     }
 
-    private suspend fun loadWorks(query: String?): List<ArticleModel> = withContext(Dispatchers.Default) {
-        val rows = 20
-        val articles = linkedMapOf<String, ArticleModel>()
-        var cursor = "*"
-
-        repeat(2) {
-            val page = api.getWorks(query = query, cursor = cursor, rows = rows)
-            for (dto in page.items) {
-                ensureActive()
-                articles[dto.doi.lowercase()] = dto.toModel()
-            }
-
-            if (page.items.size < rows) {
-                return@withContext articles.values.toList()
-            }
-
-            cursor = page.nextCursor ?: return@withContext articles.values.toList()
-        }
-
-        articles.values.toList()
+    private companion object {
+        const val PAGE_SIZE = 20
     }
-
 }

@@ -3,12 +3,14 @@ package com.example.doi_catalog_cmp.presentation.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.doi_catalog_cmp.domain.ArticleRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 class ArticleListViewModel(
@@ -28,25 +30,48 @@ class ArticleListViewModel(
 
     fun retry() = load(currentQuery)
 
+    fun loadNextPage() {
+        val current = _state.value as? ArticleListState.Success ?: return
+        val cursor = current.nextCursor ?: return
+        if (current.appendState == AppendState.Loading) return
+
+        _state.value = current.copy(appendState = AppendState.Loading)
+        requestJob = viewModelScope.launch {
+            try {
+                val page = repository.getArticlePage(current.query, cursor)
+                val merged = withContext(Dispatchers.Default) {
+                    (current.articles + page.articles).distinctBy { it.doi.lowercase() }
+                }
+                ensureActive()
+                _state.value = current.copy(
+                    articles = merged,
+                    nextCursor = page.nextCursor,
+                    appendState = AppendState.Idle
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                _state.value = current.copy(appendState = AppendState.Error)
+            }
+        }
+    }
+
     private fun load(query: String) {
         currentQuery = query
         requestJob?.cancel()
 
+        _state.value = ArticleListState.Loading
         requestJob = viewModelScope.launch {
-            _state.value = ArticleListState.Loading
-
             try {
-                val articles = if (query.isBlank()) {
-                    repository.getArticles()
-                } else {
-                    repository.searchArticles(query)
-                }
+                val page = repository.getArticlePage(query)
+                val articles = page.articles.distinctBy { it.doi.lowercase() }
 
                 ensureActive()
                 _state.value = if (articles.isEmpty()) {
                     ArticleListState.NotFound
                 } else {
-                    ArticleListState.Success(articles, query)
+                    ArticleListState.Success(articles, query, page.nextCursor)
                 }
             } catch (e: CancellationException) {
                 throw e

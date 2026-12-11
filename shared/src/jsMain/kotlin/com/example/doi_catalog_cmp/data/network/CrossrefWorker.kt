@@ -1,5 +1,6 @@
 package com.example.doi_catalog_cmp.data.network
 
+import com.example.doi_catalog_cmp.domain.ArticlePage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,17 +12,16 @@ fun main() {
     val session = openLocalArticleRepository()
     val repository = session.repository
 
-    listenForArticleRequest { operation, value, excludeDoi, reply, fail ->
+    listenForArticleRequest { operation, value, argument, reply, fail ->
         scope.launch {
             try {
-                val articles = when (operation) {
-                    "list" -> repository.getArticles()
-                    "search" -> repository.searchArticles(value)
-                    "detail" -> listOfNotNull(repository.getArticleById(value))
-                    "related" -> listOfNotNull(repository.getRelatedArticle(value, excludeDoi))
+                val page = when (operation) {
+                    "page" -> repository.getArticlePage(value, argument.ifEmpty { null })
+                    "detail" -> ArticlePage(listOfNotNull(repository.getArticleById(value)))
+                    "related" -> ArticlePage(listOfNotNull(repository.getRelatedArticle(value, argument)))
                     else -> error("Unknown article request")
                 }
-                reply(Json.encodeToString(articles))
+                reply(Json.encodeToString(page))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -38,9 +38,9 @@ private fun listenForArticleRequest(
 ) {
     js("""
         self.addEventListener("message", function (event) {
-            const { operation, value, excludeDoi } = event.data;
-            handler(operation, value, excludeDoi,
-                function (json) { self.postMessage({ articles: JSON.parse(json) }); },
+            const { operation, value, argument } = event.data;
+            handler(operation, value, argument,
+                function (json) { self.postMessage({ page: JSON.parse(json) }); },
                 function (error) { self.postMessage({ error: error }); });
         }, { once: true });
     """)

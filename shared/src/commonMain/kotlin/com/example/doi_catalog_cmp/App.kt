@@ -80,6 +80,7 @@ fun App() {
                                 },
                                 onSearch = viewModel::search,
                                 onRetry = viewModel::retry,
+                                onLoadNextPage = viewModel::loadNextPage,
                                 onToggleTheme = { isDarkTheme = !isDarkTheme },
                                 onToggleLn = {
                                     val newLang = if (currentLanguage == "ru") "en" else "ru"

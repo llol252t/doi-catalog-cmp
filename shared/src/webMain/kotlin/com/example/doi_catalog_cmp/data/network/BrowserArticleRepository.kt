@@ -1,6 +1,7 @@
 package com.example.doi_catalog_cmp.data.network
 
 import com.example.doi_catalog_cmp.domain.ArticleModel
+import com.example.doi_catalog_cmp.domain.ArticlePage
 import com.example.doi_catalog_cmp.domain.ArticleRepository
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -14,19 +15,17 @@ internal actual fun openArticleRepository(): ArticleRepositorySession {
 }
 
 private class BrowserArticleRepository : ArticleRepository {
-    private val pending = mutableMapOf<ArticleWorker, CancellableContinuation<List<ArticleModel>>>()
+    private val pending = mutableMapOf<ArticleWorker, CancellableContinuation<ArticlePage>>()
     private var closed = false
 
-    override suspend fun getArticles(): List<ArticleModel> = request("list")
-
-    override suspend fun searchArticles(query: String): List<ArticleModel> =
-        request("search", query)
+    override suspend fun getArticlePage(query: String, cursor: String?): ArticlePage =
+        request("page", query, cursor.orEmpty())
 
     override suspend fun getArticleById(doi: String): ArticleModel? =
-        request("detail", doi).firstOrNull()
+        request("detail", doi).articles.firstOrNull()
 
     override suspend fun getRelatedArticle(journal: String, excludeDoi: String): ArticleModel? =
-        request("related", journal, excludeDoi).firstOrNull()
+        request("related", journal, excludeDoi).articles.firstOrNull()
 
     fun close() {
         closed = true
@@ -41,8 +40,8 @@ private class BrowserArticleRepository : ArticleRepository {
     private suspend fun request(
         operation: String,
         value: String = "",
-        excludeDoi: String = ""
-    ): List<ArticleModel> = withTimeoutOrNull(40_000) {
+        argument: String = ""
+    ): ArticlePage = withTimeoutOrNull(40_000) {
         suspendCancellableCoroutine { continuation ->
             if (closed) {
                 continuation.cancel()
@@ -51,13 +50,13 @@ private class BrowserArticleRepository : ArticleRepository {
             val worker = startArticleWorker(
                 operation,
                 value,
-                excludeDoi,
-                onSuccess = { sender, articles ->
+                argument,
+                onSuccess = { sender, page ->
                     if (pending.remove(sender) != null) {
                         sender.terminate()
                         try {
-                            val models = List(articles.length) { index -> articles.at(index).toModel() }
-                            continuation.resume(models)
+                            val models = List(page.articles.length) { index -> page.articles.at(index).toModel() }
+                            continuation.resume(ArticlePage(models, page.nextCursor.ifEmpty { null }))
                         } catch (e: Exception) {
                             continuation.resumeWithException(e)
                         }
@@ -81,6 +80,11 @@ private class BrowserArticleRepository : ArticleRepository {
 
 private external interface ArticleWorker {
     fun terminate()
+}
+
+private external interface WorkerPage {
+    val articles: WorkerArticles
+    val nextCursor: String
 }
 
 private external interface WorkerArticles {
@@ -111,19 +115,22 @@ private fun WorkerArticle.toModel() = ArticleModel(
 private fun startArticleWorker(
     operation: String,
     value: String,
-    excludeDoi: String,
-    onSuccess: (ArticleWorker, WorkerArticles) -> Unit,
+    argument: String,
+    onSuccess: (ArticleWorker, WorkerPage) -> Unit,
     onFailure: (ArticleWorker, String) -> Unit
 ): ArticleWorker = js("""
     (() => {
         const worker = new Worker(new URL("article-worker/crossref-worker.js", document.baseURI));
         worker.onmessage = ({ data }) => {
             if (data.error != null) onFailure(worker, data.error);
-            else onSuccess(worker, data.articles);
+            else {
+                data.page.nextCursor = data.page.nextCursor || "";
+                onSuccess(worker, data.page);
+            }
         };
         worker.onerror = (event) => onFailure(worker, event.message || "Article worker failed");
         worker.onmessageerror = () => onFailure(worker, "Invalid article worker reply");
-        worker.postMessage({ operation, value, excludeDoi });
+        worker.postMessage({ operation, value, argument });
         return worker;
     })()
 """)

@@ -6,8 +6,16 @@ sealed interface ArticleListState{
     data object Loading : ArticleListState
     data class Success(
         val articles : List<ArticleModel>,
-        val query : String = ""
+        val query: String,
+        val nextCursor: String?,
+        val appendState: AppendState = AppendState.Idle
     ) : ArticleListState
     data object NotFound : ArticleListState
     data object Error : ArticleListState
+}
+
+enum class AppendState {
+    Idle,
+    Loading,
+    Error
 }

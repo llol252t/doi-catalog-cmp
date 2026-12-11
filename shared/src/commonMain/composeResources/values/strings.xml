@@ -9,4 +9,6 @@
     <string name="related_articles">Related articles (%1$s)</string>
     <string name="load_error">Could not load data</string>
     <string name="retry">Retry</string>
+    <string name="end_of_list">End of results</string>
+    <string name="load_more_error">Could not load more articles</string>
 </resources>

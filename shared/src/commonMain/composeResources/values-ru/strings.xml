@@ -9,4 +9,6 @@
     <string name="related_articles">Связанные записи (%1$s)</string>
     <string name="load_error">Не удалось загрузить данные</string>
     <string name="retry">Повторить</string>
+    <string name="end_of_list">Конец списка</string>
+    <string name="load_more_error">Не удалось загрузить ещё статьи</string>
 </resources>
