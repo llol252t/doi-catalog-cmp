@@ -2,18 +2,18 @@ package com.example.doi_catalog_cmp.data
 
 import com.example.doi_catalog_cmp.domain.ArticleModel
 import com.example.doi_catalog_cmp.domain.ArticleRepository
-import kotlinx.coroutines.delay
+import com.example.doi_catalog_cmp.domain.ArticlePage
 
 class MockArticleRepository : ArticleRepository {
     override suspend fun getArticleById(doi: String): ArticleModel? {
         return mockArticles.find { it.doi == doi }
     }
 
-    override suspend fun getArticles(): List<ArticleModel> {
-        return mockArticles
+    override suspend fun getArticlePage(query: String, cursor: String?): ArticlePage {
+        return ArticlePage(searchArticles(query))
     }
 
-    override suspend fun searchArticles(query: String): List<ArticleModel> {
+    private fun searchArticles(query: String): List<ArticleModel> {
         if (query.isBlank()) return mockArticles
         val q = query.lowercase()
         return mockArticles.filter { article ->
