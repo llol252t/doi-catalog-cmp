@@ -11,4 +11,10 @@
     <string name="retry">Повторить</string>
     <string name="end_of_list">Конец списка</string>
     <string name="load_more_error">Не удалось загрузить ещё статьи</string>
+    <string name="favorites">Избранное</string>
+    <string name="empty_favorites">В избранном пока нет статей</string>
+    <string name="add_favorite">В избранное</string>
+    <string name="remove_favorite">Убрать из избранного</string>
+    <string name="select_article">Выберите статью</string>
+    <string name="save_error">Не удалось сохранить изменения</string>
 </resources>

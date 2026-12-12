@@ -1,5 +1,10 @@
 package com.example.doi_catalog_cmp.presentation.list.detail
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.doi_catalog_cmp.domain.ArticleModel
+import doi_catalog_cmp.shared.generated.resources.add_favorite
+import doi_catalog_cmp.shared.generated.resources.remove_favorite
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +35,8 @@ fun ArticleDetailScreen(
     state: ArticleDetailState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: (ArticleModel) -> Unit,
     onRelatedArticleClick: (String) -> Unit
 ) {
     Scaffold(
@@ -59,6 +66,7 @@ fun ArticleDetailScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
+                        .verticalScroll(rememberScrollState())
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -66,6 +74,9 @@ fun ArticleDetailScreen(
                         text = article.title,
                         style = MaterialTheme.typography.headlineSmall
                     )
+                    TextButton(onClick = { onToggleFavorite(article) }) {
+                        Text(stringResource(if (isFavorite) Res.string.remove_favorite else Res.string.add_favorite))
+                    }
                     if (article.authors.isNotEmpty()) {
                         Text(
                             text = article.authors.joinToString(", "),

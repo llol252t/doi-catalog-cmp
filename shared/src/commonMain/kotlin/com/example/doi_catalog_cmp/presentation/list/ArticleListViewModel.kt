@@ -17,18 +17,19 @@ class ArticleListViewModel(
     private val repository: ArticleRepository
 ) : ViewModel() {
 
-    private var currentQuery = ""
+    private val _query = MutableStateFlow("")
+    val query = _query.asStateFlow()
     private var requestJob: Job? = null
     private val _state = MutableStateFlow<ArticleListState>(ArticleListState.Loading)
     val state: StateFlow<ArticleListState> = _state.asStateFlow()
 
     init {
-        load("")
+        load(_query.value)
     }
 
     fun search(query: String) = load(query)
 
-    fun retry() = load(currentQuery)
+    fun retry() = load(_query.value)
 
     fun loadNextPage() {
         val current = _state.value as? ArticleListState.Success ?: return
@@ -58,7 +59,7 @@ class ArticleListViewModel(
     }
 
     private fun load(query: String) {
-        currentQuery = query
+        _query.value = query
         requestJob?.cancel()
 
         _state.value = ArticleListState.Loading

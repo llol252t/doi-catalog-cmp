@@ -8,16 +8,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.doi_catalog_cmp.domain.ArticleModel
 import com.example.doi_catalog_cmp.presentation.list.ArticleCard
+import doi_catalog_cmp.shared.generated.resources.favorites
+import doi_catalog_cmp.shared.generated.resources.empty_favorites
 import doi_catalog_cmp.shared.generated.resources.Res
 import doi_catalog_cmp.shared.generated.resources.app_title
 import doi_catalog_cmp.shared.generated.resources.nothing_found
@@ -39,16 +38,12 @@ fun ArticleListScreen(
     onToggleTheme: () -> Unit,
     onToggleLn: () -> Unit,
     isRusLn: Boolean,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
+    query: String,
+    onlyFavorites: Boolean,
+    onToggleFavorites: () -> Unit
 ) {
-    var searchText by remember { mutableStateOf("") }
     val loadNextPage by rememberUpdatedState(onLoadNextPage)
-
-    LaunchedEffect(state) {
-        if (state is ArticleListState.Success && state.query != searchText) {
-            searchText = state.query
-        }
-    }
 
     Scaffold(
         topBar = {
@@ -71,12 +66,15 @@ fun ArticleListScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            OutlinedTextField(
-                value = searchText,
-                onValueChange = {
-                    searchText = it
-                    onSearch(it)
-                },
+            FilterChip(
+                selected = onlyFavorites,
+                onClick = onToggleFavorites,
+                label = { Text(stringResource(Res.string.favorites)) },
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            if (!onlyFavorites) OutlinedTextField(
+                value = query,
+                onValueChange = onSearch,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
@@ -152,7 +150,7 @@ fun ArticleListScreen(
                 }
                 is ArticleListState.NotFound -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(Res.string.nothing_found))
+                        Text(stringResource(if (onlyFavorites) Res.string.empty_favorites else Res.string.nothing_found))
                     }
                 }
             }
