@@ -7,4 +7,14 @@
     <string name="back_button">Back</string>
     <string name="article_label">Article</string>
     <string name="related_articles">Related articles (%1$s)</string>
+    <string name="load_error">Could not load data</string>
+    <string name="retry">Retry</string>
+    <string name="end_of_list">End of results</string>
+    <string name="load_more_error">Could not load more articles</string>
+    <string name="favorites">Favorites</string>
+    <string name="empty_favorites">No favorite articles yet</string>
+    <string name="add_favorite">Add to favorites</string>
+    <string name="remove_favorite">Remove from favorites</string>
+    <string name="select_article">Select an article</string>
+    <string name="save_error">Could not save changes</string>
 </resources>

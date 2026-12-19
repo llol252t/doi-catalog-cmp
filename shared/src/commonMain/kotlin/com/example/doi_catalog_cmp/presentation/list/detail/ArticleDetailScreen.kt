@@ -1,5 +1,10 @@
 package com.example.doi_catalog_cmp.presentation.list.detail
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.doi_catalog_cmp.domain.ArticleModel
+import doi_catalog_cmp.shared.generated.resources.add_favorite
+import doi_catalog_cmp.shared.generated.resources.remove_favorite
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +26,17 @@ import doi_catalog_cmp.shared.generated.resources.article_label
 import doi_catalog_cmp.shared.generated.resources.article_not_found
 import doi_catalog_cmp.shared.generated.resources.back_button
 import doi_catalog_cmp.shared.generated.resources.related_articles
+import doi_catalog_cmp.shared.generated.resources.load_error
+import doi_catalog_cmp.shared.generated.resources.retry
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ArticleDetailScreen(
     state: ArticleDetailState,
     onBack: () -> Unit,
+    onRetry: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: (ArticleModel) -> Unit,
     onRelatedArticleClick: (String) -> Unit
 ) {
     Scaffold(
@@ -56,6 +66,7 @@ fun ArticleDetailScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
+                        .verticalScroll(rememberScrollState())
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -63,17 +74,26 @@ fun ArticleDetailScreen(
                         text = article.title,
                         style = MaterialTheme.typography.headlineSmall
                     )
+                    TextButton(onClick = { onToggleFavorite(article) }) {
+                        Text(stringResource(if (isFavorite) Res.string.remove_favorite else Res.string.add_favorite))
+                    }
                     if (article.authors.isNotEmpty()) {
                         Text(
                             text = article.authors.joinToString(", "),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
-                    Text(
-                        text = "${article.year} · ${article.journal}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    val publication = listOfNotNull(
+                        article.year.takeIf { it > 0 }?.toString(),
+                        article.journal.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    if (publication.isNotEmpty()) {
+                        Text(
+                            text = publication,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     Text(
                         text = article.type,
                         style = MaterialTheme.typography.labelSmall
@@ -92,6 +112,18 @@ fun ArticleDetailScreen(
                         ) {
                             Text(stringResource(Res.string.related_articles, article.journal))
                         }
+                    }
+                }
+            }
+            ArticleDetailState.Error -> {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(paddingValues),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(stringResource(Res.string.load_error))
+                    Button(onClick = onRetry) {
+                        Text(stringResource(Res.string.retry))
                     }
                 }
             }
